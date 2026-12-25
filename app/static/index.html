@@ -1,0 +1,152 @@
+<!doctype html>
+<!--
+  index.html - the Reading List web page.
+
+  A single page that uses the same REST API as any other client
+  (/api/auth, /api/books, /api/search). Styles are in app.css and all
+  behaviour is in app.js; nothing is inline, so the server can send a
+  strict Content-Security-Policy.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reading List</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&family=Public+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+
+  <!-- Signed-out view -->
+  <main id="auth-view" class="auth" hidden>
+    <section class="auth-panel" aria-labelledby="auth-title">
+      <h1 class="brand">Reading List</h1>
+      <p class="auth-lede">Keep track of the books you want to read, are reading, and have finished.</p>
+
+      <div class="auth-switch" role="tablist">
+        <button type="button" role="tab" id="tab-signin" aria-selected="true">Sign in</button>
+        <button type="button" role="tab" id="tab-register" aria-selected="false">Create account</button>
+      </div>
+
+      <form id="auth-form" novalidate>
+        <h2 id="auth-title" class="visually-hidden">Sign in</h2>
+        <label class="field" id="name-field" hidden>
+          <span>Your name</span>
+          <input name="name" autocomplete="name">
+        </label>
+        <label class="field">
+          <span>Email</span>
+          <input name="email" type="email" autocomplete="email" required>
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input name="password" type="password" autocomplete="current-password" minlength="8" required>
+          <small id="pw-hint" hidden>At least 8 characters.</small>
+        </label>
+        <p class="form-error" id="auth-error" role="alert"></p>
+        <button class="btn btn-primary btn-wide" id="auth-submit" type="submit">Sign in</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- Signed-in view -->
+  <div id="app-view" hidden>
+    <header class="masthead">
+      <div class="masthead-inner">
+        <h1 class="brand">Reading List</h1>
+        <div class="account">
+          <span id="who"></span>
+          <button class="btn btn-quiet-light" id="signout" type="button">Sign out</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="layout">
+      <!-- Find and add books (Open Library) -->
+      <aside class="finder" aria-labelledby="finder-title">
+        <h2 id="finder-title">Add a book</h2>
+        <form id="search-form" class="search" role="search">
+          <label class="visually-hidden" for="q">Search by title or author</label>
+          <input id="q" name="q" placeholder="Search by title or author" autocomplete="off">
+          <button class="btn btn-primary" type="submit">Search</button>
+        </form>
+        <p class="finder-note">Details and covers come from Open Library.</p>
+        <ul id="results" class="results" aria-live="polite"></ul>
+      </aside>
+
+      <!-- The user's shelf -->
+      <main class="shelf-area" aria-labelledby="shelf-title">
+        <div class="shelf-head">
+          <h2 id="shelf-title">My books</h2>
+          <nav class="filters" aria-label="Filter by status">
+            <button type="button" data-filter="all" aria-pressed="true">All <span class="count" id="c-all">0</span></button>
+            <button type="button" data-filter="want_to_read" aria-pressed="false">Want to read <span class="count" id="c-want_to_read">0</span></button>
+            <button type="button" data-filter="reading" aria-pressed="false">Reading <span class="count" id="c-reading">0</span></button>
+            <button type="button" data-filter="finished" aria-pressed="false">Finished <span class="count" id="c-finished">0</span></button>
+          </nav>
+        </div>
+        <p class="empty" id="empty" hidden></p>
+        <ul id="shelf" class="shelf"></ul>
+      </main>
+    </div>
+
+    <!-- Shows the last API call, its status code and which pod answered -->
+    <footer class="trace" aria-live="polite">
+      <span id="trace-text">No requests yet.</span>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <!-- Reader: shows a free, public-domain scan from the Internet Archive -->
+  <dialog id="reader" aria-labelledby="reader-title">
+    <header class="reader-bar">
+      <div class="reader-heading">
+        <h2 id="reader-title"></h2>
+        <p id="reader-meta"></p>
+      </div>
+      <div class="reader-tools">
+        <button class="btn btn-small btn-quiet-light" id="reader-next" type="button" hidden>Try another copy</button>
+        <a class="btn btn-small btn-quiet-light" id="reader-ia" target="_blank" rel="noopener noreferrer">Open on Internet Archive</a>
+        <button class="btn btn-small btn-primary" id="reader-close" type="button">Close</button>
+      </div>
+    </header>
+    <iframe id="reader-frame" title="Book reader" allow="fullscreen"
+            sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
+    <p class="reader-note">This book is out of copyright, so the Internet Archive's scanned copy is free to read.</p>
+  </dialog>
+
+  <!-- One book on the shelf (cloned by app.js) -->
+  <template id="book-tpl">
+    <li class="book">
+      <div class="cover"><img alt="" loading="lazy"><span class="cover-fallback"></span><span class="free-tag" hidden>Free to read</span></div>
+      <div class="book-body">
+        <h3 class="book-title"></h3>
+        <p class="book-meta"></p>
+        <div class="book-links">
+          <button class="btn btn-small btn-primary read" type="button" hidden>Read</button>
+          <a class="ol-link" target="_blank" rel="noopener noreferrer" hidden>View on Open Library</a>
+        </div>
+        <div class="book-controls">
+          <select class="status">
+            <option value="want_to_read">Want to read</option>
+            <option value="reading">Reading</option>
+            <option value="finished">Finished</option>
+          </select>
+          <div class="stars" role="radiogroup" aria-label="Rating"></div>
+        </div>
+        <div class="book-actions">
+          <details class="notes">
+            <summary>Notes</summary>
+            <textarea rows="3" placeholder="What did you think?" aria-label="Notes"></textarea>
+            <button class="btn btn-small save-notes" type="button">Save notes</button>
+          </details>
+          <button class="btn btn-small btn-danger-quiet remove" type="button">Remove</button>
+        </div>
+      </div>
+    </li>
+  </template>
+</body>
+</html>

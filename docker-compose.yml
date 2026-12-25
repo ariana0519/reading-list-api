@@ -1,0 +1,19 @@
+# Runs the app with its own MongoDB, so you can try it without any cloud accounts.
+services:
+  api:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      MONGO_URI: mongodb://db:27017
+      JWT_SECRET: local-development-only-not-a-real-secret
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: mongo:7
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12

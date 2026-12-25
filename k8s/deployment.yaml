@@ -1,0 +1,59 @@
+# deployment.yaml - runs the Flask API as a set of identical pods.
+#
+# The HorizontalPodAutoscaler (hpa.yaml) changes the number of replicas
+# between 2 and 10 depending on CPU load.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: readinglist-api
+  labels:
+    app: readinglist-api
+spec:
+  replicas: 2                      # starting point; the HPA takes over from here
+  selector:
+    matchLabels:
+      app: readinglist-api
+  template:
+    metadata:
+      labels:
+        app: readinglist-api
+    spec:
+      containers:
+        - name: api
+          # Replace PROJECT_ID with your Google Cloud project id (see README).
+          image: europe-west1-docker.pkg.dev/PROJECT_ID/readinglist/api:v1
+          ports:
+            - containerPort: 8080
+          env:
+            - name: MONGO_DB_NAME
+              value: readinglist
+            - name: FORCE_HTTPS
+              value: "true"
+            # Secrets are injected from the Kubernetes Secret, not baked into the image.
+            - name: MONGO_URI
+              valueFrom:
+                secretKeyRef: {name: readinglist-secrets, key: MONGO_URI}
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef: {name: readinglist-secrets, key: JWT_SECRET}
+          # The HPA measures CPU use as a percentage of this request, so it
+          # MUST be set for autoscaling to work. Kept small so a load
+          # test triggers scaling quickly.
+          resources:
+            requests:
+              cpu: 100m        # 0.1 of a CPU core
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          # Only send traffic to a pod once it answers /health.
+          # The Google load balancer also uses this path for its health check.
+          readinessProbe:
+            httpGet: {path: /health, port: 8080}
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          # Restart the container if it stops responding.
+          livenessProbe:
+            httpGet: {path: /health, port: 8080}
+            initialDelaySeconds: 15
+            periodSeconds: 10

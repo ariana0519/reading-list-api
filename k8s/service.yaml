@@ -1,0 +1,17 @@
+# service.yaml - one stable internal address that load-balances requests
+# across all healthy readinglist-api pods, however many there are.
+apiVersion: v1
+kind: Service
+metadata:
+  name: readinglist-service
+  annotations:
+    # Container-native load balancing: Google's load balancer sends traffic
+    # straight to pod IPs (network endpoint groups) instead of via nodes.
+    cloud.google.com/neg: '{"ingress": true}'
+spec:
+  type: ClusterIP
+  selector:
+    app: readinglist-api
+  ports:
+    - port: 80
+      targetPort: 8080

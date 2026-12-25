@@ -1,0 +1,23 @@
+# ingress.yaml - creates a Google Cloud external HTTPS load balancer in
+# front of the Service.
+#
+# TLS is terminated at the load balancer using the certificate stored in
+# the "readinglist-tls" Kubernetes Secret (created by scripts/make_cert.sh).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: readinglist-ingress
+  annotations:
+    kubernetes.io/ingress.class: "gce"
+    # Use the static IP reserved in the README so the address never changes.
+    kubernetes.io/ingress.global-static-ip-name: "readinglist-ip"
+    # Attach the HTTP -> HTTPS redirect from frontendconfig.yaml.
+    networking.gke.io/v1beta1.FrontendConfig: "readinglist-frontend"
+spec:
+  tls:
+    - secretName: readinglist-tls
+  defaultBackend:
+    service:
+      name: readinglist-service
+      port:
+        number: 80

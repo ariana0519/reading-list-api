@@ -1,0 +1,35 @@
+# hpa.yaml - Horizontal Pod Autoscaler.
+#
+# Every ~15s Kubernetes checks the average CPU of the pods. If it is above
+# 50% of the 100m request, it adds pods (up to 10); when load drops, it
+# removes them again (down to 2).
+#
+# Watch it live:  kubectl get hpa readinglist-hpa --watch
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: readinglist-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: readinglist-api
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0     # react to load straight away
+      policies:
+        - type: Percent
+          value: 100                    # can double the pod count...
+          periodSeconds: 15             # ...every 15 seconds
+    scaleDown:
+      stabilizationWindowSeconds: 60    # wait 1 min of low load before shrinking
+                                        # (default is 5 min)

@@ -1,0 +1,10 @@
+# frontendconfig.yaml - tells Google's load balancer to answer every plain
+# HTTP request with a redirect to HTTPS.
+apiVersion: networking.gke.io/v1beta1
+kind: FrontendConfig
+metadata:
+  name: readinglist-frontend
+spec:
+  redirectToHttps:
+    enabled: true
+    responseCodeName: MOVED_PERMANENTLY_DEFAULT   # 301
